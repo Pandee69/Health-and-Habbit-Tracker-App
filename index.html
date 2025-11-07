@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Habit Tracker</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f8f9fa;
+      color: #333;
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark {
+      background: #121212;
+      color: #eee;
+    }
+
+    header {
+      text-align: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #4caf50, #2e7d32);
+      color: white;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 20px;
+    }
+    input, button {
+      padding: 10px;
+      font-size: 15px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      cursor: pointer;
+      background: #4caf50;
+      color: white;
+      border: none;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #388e3c;
+    }
+    body.dark button {
+      background: #81c784;
+      color: #111;
+    }
+
+    .circular-progress {
+      color: #111;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 20px auto;
+      background: conic-gradient(#4caf50 0deg, #e0e0e0 0deg);
+      position: relative;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    .circular-progress span {
+      position: absolute;
+      font-weight: bold;
+      font-size: 20px;
+    }
+
+    .history {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 15px;
+    }
+    .day-section {
+      margin-bottom: 20px;
+      padding: 15px;
+      border-radius: 12px;
+      background: white;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+    body.dark .day-section {
+      background: #1e1e1e;
+      box-shadow: 0 3px 10px rgba(255,255,255,0.05);
+    }
+
+    .day-section h3 {
+      margin: 0 0 10px 0;
+      color: #4caf50;
+      font-size: 18px;
+    }
+    body.dark .day-section h3 {
+      color: #81c784;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: #f4f4f4;
+      margin: 6px 0;
+      border-radius: 6px;
+    }
+    body.dark li {
+      background: #2c2c2c;
+    }
+
+    li span {
+      flex-grow: 1;
+      margin-left: 8px;
+    }
+    .delete-btn {
+      background: red;
+      color: #fff;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      background: #b71c1c;
+    }
+    @media (max-width: 768px) {
+  h1 {
+    font-size: 22px;
+  }
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  input, button {
+    width: 100%; /* make controls full width */
+    font-size: 16px;
+  }
+  .circular-progress {
+    width: 100px;
+    height: 100px;
+  }
+  .circular-progress span {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  h1 {
+    font-size: 18px;
+  }
+  li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .delete-btn {
+    align-self: flex-end;
+  }
+}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📅 Personal Health And Habit Tracker</h1>
+  </header>
+
+  <div class="controls">
+    <input type="date" id="datePicker">
+    <input type="text" id="habitInput" placeholder="Custom habit...">
+    <button id="addBtn">Add</button>
+    <button id="resetBtn">Reset All</button>
+    <button id="themeToggle">🌗 Theme</button>
+  </div>
+
+  <div class="circular-progress"><span>0%</span></div>
+
+  <div class="history" id="history"></div>
+
+  <script>
+    const habitInput = document.getElementById("habitInput");
+    const addBtn = document.getElementById("addBtn");
+    const historyDiv = document.getElementById("history");
+    const progress = document.querySelector(".circular-progress");
+    const progressText = document.querySelector(".circular-progress span");
+    const resetBtn = document.getElementById("resetBtn");
+    const datePicker = document.getElementById("datePicker");
+    const themeToggle = document.getElementById("themeToggle");
+
+    
+    datePicker.value = new Date().toISOString().slice(0, 10);
+
+    
+    let records = JSON.parse(localStorage.getItem("habitRecords") || '{"theme":"light"}');
+
+    function getDayData(date) {
+      if (!records[date]) {
+        records[date] = { names: [], status: [] };
+      }
+      return records[date];
+    }
+
+    function renderHabits() {
+      const selectedDate = datePicker.value;
+      historyDiv.innerHTML = "";
+
+      for (const date in records) {
+        if (date === "theme") continue;
+        const data = getDayData(date);
+
+        const section = document.createElement("div");
+        section.className = "day-section";
+
+        const title = document.createElement("h3");
+        title.textContent = "📅 " + date;
+        section.appendChild(title);
+
+        const ul = document.createElement("ul");
+        for (let i = 0; i < data.names.length; i++) {
+          const li = document.createElement("li");
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = data.status[i] === "1";
+          checkbox.addEventListener("change", function () {
+            toggleComplete(date, i);
+          });
+
+          const span = document.createElement("span");
+          span.textContent = data.names[i];
+          if (data.status[i] === "1") {
+            span.style.textDecoration = "line-through";
+            span.style.color = "green";
+          }
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.textContent = "Delete";
+          deleteBtn.classList.add("delete-btn");
+          deleteBtn.addEventListener("click", function () {
+            deleteHabit(date, i);
+          });
+
+          li.appendChild(checkbox);
+          li.appendChild(span);
+          li.appendChild(deleteBtn);
+          ul.appendChild(li);
+        }
+
+        section.appendChild(ul);
+        historyDiv.appendChild(section);
+      }
+
+      updateProgress(selectedDate);
+    }
+
+    function updateProgress(date) {
+      const data = getDayData(date);
+
+      if (data.names.length === 0) {
+        progress.style.background = "conic-gradient(#4caf50 0deg, #e0e0e0 0deg)";
+        progressText.textContent = "0%";
+        return;
+      }
+      const completed = data.status.filter(s => s === "1").length;
+      const percent = Math.round((completed / data.names.length) * 100);
+      progress.style.background = `conic-gradient(#4caf50 ${percent * 3.6}deg, #e0e0e0 ${percent * 3.6}deg)`;
+      progressText.textContent = percent + "%";
+    }
+
+    function addHabit() {
+      const habitName = habitInput.value.trim();
+      if (habitName === "") return;
+
+      const date = datePicker.value;
+      const data = getDayData(date);
+
+      if (data.names.includes(habitName)) {
+        alert("Ye habit is din ke liye pehle se maujood hai!");
+        return;
+      }
+
+      data.names.push(habitName);
+      data.status.push("0");
+      habitInput.value = "";
+
+      saveAndRender();
+    }
+
+    function toggleComplete(date, index) {
+      const data = getDayData(date);
+      data.status[index] = data.status[index] === "1" ? "0" : "1";
+      saveAndRender();
+    }
+
+    function deleteHabit(date, index) {
+      const data = getDayData(date);
+      if (confirm("Kya aap is habit ko delete karna chahte hain?")) {
+        data.names.splice(index, 1);
+        data.status.splice(index, 1);
+        saveAndRender();
+      }
+    }
+
+    
+    function resetHabits() {
+      if (confirm("⚠️ Kya aap pura data (sabhi dates) reset karna chahte hain?")) {
+        records = { theme: records.theme };
+        saveAndRender();
+      }
+    }
+
+    function saveAndRender() {
+      localStorage.setItem("habitRecords", JSON.stringify(records));
+      renderHabits();
+    }
+
+    function applyTheme() {
+      if (records.theme === "dark") {
+        document.body.classList.add("dark");
+      } else {
+        document.body.classList.remove("dark");
+      }
+    }
+
+    themeToggle.addEventListener("click", () => {
+      records.theme = records.theme === "dark" ? "light" : "dark";
+      applyTheme();
+      saveAndRender();
+    });
+
+    addBtn.addEventListener("click", addHabit);
+    resetBtn.addEventListener("click", resetHabits);
+    datePicker.addEventListener("change", renderHabits);
+    habitInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") addHabit();
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      applyTheme();
+      renderHabits();
+    });
+  </script>
+</body>
+</html>
